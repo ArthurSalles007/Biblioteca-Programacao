@@ -1,0 +1,545 @@
+package visao;
+
+import controle.Biblioteca;
+import excecoes.ItemIndisponivelException;
+import excecoes.ItemNaoEncontradoException;
+import excecoes.UsuarioNaoEncontradoException;
+import modelo.Emprestimo;
+import modelo.Item;
+import modelo.Usuario;
+import persistencia.GerenciadorArquivos;
+
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.WindowEvent;
+import java.awt.event.WindowListener;
+import java.io.IOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
+
+/**
+ * Janela principal: abas de acervo, cadastro de itens, usuários e empréstimos.
+ * Aciona as operações da {@link Biblioteca} e exibe os erros em caixas de diálogo.
+ * Trata os cliques dos botões em actionPerformed e o fechamento da janela em windowClosing.
+ */
+public class TelaPrincipal extends JFrame implements ActionListener, WindowListener {
+    private static final long serialVersionUID = 1L;
+    private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private Biblioteca biblioteca;
+    private GerenciadorArquivos gerenciador;
+
+    // Tabelas e seus modelos
+    private ModeloTabela modeloAcervo;
+    private ModeloTabela modeloUsuarios;
+    private ModeloTabela modeloEmprestimos;
+    private JTable tabelaAcervo;
+    private JTable tabelaUsuarios;
+    private JTable tabelaEmprestimos;
+
+    // Menu
+    private JMenuItem itemSalvar;
+    private JMenuItem itemSair;
+
+    // Aba do acervo
+    private JTextField campoBuscaTitulo;
+    private JTextField campoBuscaAutor;
+    private JTextField campoBuscaAno;
+    private JButton botaoBuscarTitulo;
+    private JButton botaoBuscarAutor;
+    private JButton botaoMostrarTodos;
+    private JComboBox<Usuario> comboUsuarios;
+    private JButton botaoEmprestar;
+    private JButton botaoDevolver;
+    private JButton botaoDetalhes;
+
+    // Aba de cadastro de item
+    private JComboBox<String> comboTipo;
+    private JTextField campoTitulo;
+    private JTextField campoAno;
+    private JTextField campoAutor;
+    private JTextField campoIsbn;
+    private JTextField campoPaginas;
+    private JTextField campoEdicao;
+    private JTextField campoPeriodicidade;
+    private JTextField campoEditora;
+    private CardLayout cartoes;
+    private JPanel painelEspecifico;
+    private JButton botaoCadastrarItem;
+
+    // Aba de usuários
+    private JTextField campoNomeUsuario;
+    private JTextField campoEmailUsuario;
+    private JButton botaoCadastrarUsuario;
+
+    public TelaPrincipal(Biblioteca biblioteca, GerenciadorArquivos gerenciador) {
+        super("Sistema de Gerenciamento de Biblioteca");
+        this.biblioteca = biblioteca;
+        this.gerenciador = gerenciador;
+
+        setSize(900, 560);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        addWindowListener(this);
+
+        criarMenu();
+
+        JTabbedPane abas = new JTabbedPane();
+        abas.addTab("Acervo", criarPainelAcervo());
+        abas.addTab("Cadastrar item", criarPainelCadastroItem());
+        abas.addTab("Usuários", criarPainelUsuarios());
+        abas.addTab("Empréstimos", criarPainelEmprestimos());
+        add(abas);
+
+        atualizarTudo();
+    }
+
+    // ---------- Construção da interface ----------
+
+    private void criarMenu() {
+        JMenuBar barra = new JMenuBar();
+        JMenu menu = new JMenu("Arquivo");
+        itemSalvar = new JMenuItem("Salvar");
+        itemSair = new JMenuItem("Sair");
+        itemSalvar.addActionListener(this);
+        itemSair.addActionListener(this);
+        menu.add(itemSalvar);
+        menu.add(itemSair);
+        barra.add(menu);
+        setJMenuBar(barra);
+    }
+
+    private JPanel criarPainelAcervo() {
+        JPanel painel = new JPanel(new BorderLayout(5, 5));
+        painel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+
+        // Busca (parte de cima)
+        campoBuscaTitulo = new JTextField(14);
+        campoBuscaAutor = new JTextField(10);
+        campoBuscaAno = new JTextField(5);
+        botaoBuscarTitulo = new JButton("Buscar");
+        botaoBuscarAutor = new JButton("Buscar");
+        botaoMostrarTodos = new JButton("Mostrar todos");
+        botaoBuscarTitulo.addActionListener(this);
+        botaoBuscarAutor.addActionListener(this);
+        botaoMostrarTodos.addActionListener(this);
+
+        JPanel busca = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        busca.add(new JLabel("Título:"));
+        busca.add(campoBuscaTitulo);
+        busca.add(botaoBuscarTitulo);
+        busca.add(new JLabel("   Autor/Editora:"));
+        busca.add(campoBuscaAutor);
+        busca.add(new JLabel("Ano:"));
+        busca.add(campoBuscaAno);
+        busca.add(botaoBuscarAutor);
+        busca.add(botaoMostrarTodos);
+        painel.add(busca, BorderLayout.NORTH);
+
+        // Tabela (centro)
+        String[] colunas = {"Código", "Tipo", "Título", "Ano", "Autor/Editora", "Situação"};
+        modeloAcervo = new ModeloTabela(colunas);
+        tabelaAcervo = new JTable(modeloAcervo);
+        tabelaAcervo.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        painel.add(new JScrollPane(tabelaAcervo), BorderLayout.CENTER);
+
+        // Ações (parte de baixo)
+        comboUsuarios = new JComboBox<Usuario>();
+        botaoEmprestar = new JButton("Emprestar");
+        botaoDevolver = new JButton("Devolver");
+        botaoDetalhes = new JButton("Ver detalhes");
+        botaoEmprestar.addActionListener(this);
+        botaoDevolver.addActionListener(this);
+        botaoDetalhes.addActionListener(this);
+
+        JPanel acoes = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        acoes.add(new JLabel("Usuário:"));
+        acoes.add(comboUsuarios);
+        acoes.add(botaoEmprestar);
+        acoes.add(botaoDevolver);
+        acoes.add(botaoDetalhes);
+        painel.add(acoes, BorderLayout.SOUTH);
+        return painel;
+    }
+
+    private JPanel criarPainelCadastroItem() {
+        JPanel externo = new JPanel(new BorderLayout());
+        externo.setBorder(BorderFactory.createEmptyBorder(15, 40, 15, 40));
+
+        comboTipo = new JComboBox<String>(new String[]{"Livro", "Revista"});
+        comboTipo.addActionListener(this);
+        campoTitulo = new JTextField();
+        campoAno = new JTextField();
+
+        JPanel comum = new JPanel(new GridLayout(0, 2, 8, 8));
+        comum.add(new JLabel("Tipo:"));
+        comum.add(comboTipo);
+        comum.add(new JLabel("Título:"));
+        comum.add(campoTitulo);
+        comum.add(new JLabel("Ano:"));
+        comum.add(campoAno);
+
+        // Campos específicos de livro
+        campoAutor = new JTextField();
+        campoIsbn = new JTextField();
+        campoPaginas = new JTextField();
+        JPanel livro = new JPanel(new GridLayout(0, 2, 8, 8));
+        livro.add(new JLabel("Autor:"));
+        livro.add(campoAutor);
+        livro.add(new JLabel("ISBN:"));
+        livro.add(campoIsbn);
+        livro.add(new JLabel("Páginas:"));
+        livro.add(campoPaginas);
+
+        // Campos específicos de revista
+        campoEdicao = new JTextField();
+        campoPeriodicidade = new JTextField();
+        campoEditora = new JTextField();
+        JPanel revista = new JPanel(new GridLayout(0, 2, 8, 8));
+        revista.add(new JLabel("Edição:"));
+        revista.add(campoEdicao);
+        revista.add(new JLabel("Periodicidade:"));
+        revista.add(campoPeriodicidade);
+        revista.add(new JLabel("Editora:"));
+        revista.add(campoEditora);
+
+        // O CardLayout mostra só um dos dois painéis, conforme o tipo escolhido
+        cartoes = new CardLayout();
+        painelEspecifico = new JPanel(cartoes);
+        painelEspecifico.add(livro, "Livro");
+        painelEspecifico.add(revista, "Revista");
+
+        botaoCadastrarItem = new JButton("Cadastrar item");
+        botaoCadastrarItem.addActionListener(this);
+        JPanel rodape = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        rodape.add(botaoCadastrarItem);
+
+        JPanel centro = new JPanel(new BorderLayout(0, 8));
+        centro.add(comum, BorderLayout.NORTH);
+        centro.add(painelEspecifico, BorderLayout.CENTER);
+        externo.add(centro, BorderLayout.CENTER);
+        externo.add(rodape, BorderLayout.SOUTH);
+        return externo;
+    }
+
+    private JPanel criarPainelUsuarios() {
+        JPanel painel = new JPanel(new BorderLayout(5, 5));
+        painel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+
+        campoNomeUsuario = new JTextField(18);
+        campoEmailUsuario = new JTextField(18);
+        botaoCadastrarUsuario = new JButton("Cadastrar usuário");
+        botaoCadastrarUsuario.addActionListener(this);
+
+        JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        form.add(new JLabel("Nome:"));
+        form.add(campoNomeUsuario);
+        form.add(new JLabel("E-mail:"));
+        form.add(campoEmailUsuario);
+        form.add(botaoCadastrarUsuario);
+        painel.add(form, BorderLayout.NORTH);
+
+        String[] colunas = {"ID", "Nome", "E-mail"};
+        modeloUsuarios = new ModeloTabela(colunas);
+        tabelaUsuarios = new JTable(modeloUsuarios);
+        painel.add(new JScrollPane(tabelaUsuarios), BorderLayout.CENTER);
+        return painel;
+    }
+
+    private JPanel criarPainelEmprestimos() {
+        JPanel painel = new JPanel(new BorderLayout());
+        String[] colunas = {"Item", "Usuário", "Empréstimo", "Prev. devolução", "Devolução", "Status"};
+        modeloEmprestimos = new ModeloTabela(colunas);
+        tabelaEmprestimos = new JTable(modeloEmprestimos);
+        painel.add(new JScrollPane(tabelaEmprestimos), BorderLayout.CENTER);
+        return painel;
+    }
+
+    // ---------- Eventos de botões e menus ----------
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        Object origem = e.getSource();
+
+        if (origem == botaoBuscarTitulo) {
+            buscarPorTitulo();
+        } else if (origem == botaoBuscarAutor) {
+            buscarPorAutorAno();
+        } else if (origem == botaoMostrarTodos) {
+            preencherAcervo(biblioteca.getAcervo());
+        } else if (origem == botaoEmprestar) {
+            emprestar();
+        } else if (origem == botaoDevolver) {
+            devolver();
+        } else if (origem == botaoDetalhes) {
+            mostrarDetalhes();
+        } else if (origem == comboTipo) {
+            cartoes.show(painelEspecifico, (String) comboTipo.getSelectedItem());
+        } else if (origem == botaoCadastrarItem) {
+            cadastrarItem();
+        } else if (origem == botaoCadastrarUsuario) {
+            cadastrarUsuario();
+        } else if (origem == itemSalvar) {
+            salvar(true);
+        } else if (origem == itemSair) {
+            sair();
+        }
+    }
+
+    // ---------- Eventos da janela ----------
+
+    @Override
+    public void windowClosing(WindowEvent e) {
+        sair();
+    }
+
+    @Override
+    public void windowOpened(WindowEvent e) { }
+
+    @Override
+    public void windowClosed(WindowEvent e) { }
+
+    @Override
+    public void windowIconified(WindowEvent e) { }
+
+    @Override
+    public void windowDeiconified(WindowEvent e) { }
+
+    @Override
+    public void windowActivated(WindowEvent e) { }
+
+    @Override
+    public void windowDeactivated(WindowEvent e) { }
+
+    // ---------- Atualização das tabelas ----------
+
+    private void atualizarTudo() {
+        preencherAcervo(biblioteca.getAcervo());
+
+        modeloUsuarios.setRowCount(0);
+        comboUsuarios.removeAllItems();
+        for (Usuario u : biblioteca.getUsuarios()) {
+            modeloUsuarios.addRow(new Object[]{u.getId(), u.getNome(), u.getEmail()});
+            comboUsuarios.addItem(u);
+        }
+
+        modeloEmprestimos.setRowCount(0);
+        for (Emprestimo emp : biblioteca.getEmprestimos()) {
+            String devolucao = "-";
+            if (emp.getDataDevolucao() != null) {
+                devolucao = emp.getDataDevolucao().format(FORMATO_DATA);
+            }
+            modeloEmprestimos.addRow(new Object[]{
+                    emp.getItem().getTitulo(),
+                    emp.getUsuario().getNome(),
+                    emp.getDataEmprestimo().format(FORMATO_DATA),
+                    emp.getDataPrevistaDevolucao().format(FORMATO_DATA),
+                    devolucao,
+                    emp.getStatus()});
+        }
+    }
+
+    /** Percorre a lista como List<Item>; getTipo() e getResponsavel() são polimórficos. */
+    private void preencherAcervo(List<Item> itens) {
+        modeloAcervo.setRowCount(0);
+        for (Item item : itens) {
+            String situacao = "Emprestado";
+            if (item.isDisponivel()) {
+                situacao = "Disponível";
+            }
+            modeloAcervo.addRow(new Object[]{
+                    item.getCodigo(), item.getTipo(), item.getTitulo(), item.getAno(),
+                    item.getResponsavel(), situacao});
+        }
+    }
+
+    // ---------- Ações ----------
+
+    private void buscarPorTitulo() {
+        preencherAcervo(biblioteca.buscarItem(campoBuscaTitulo.getText()));
+    }
+
+    private void buscarPorAutorAno() {
+        try {
+            int ano = Integer.parseInt(campoBuscaAno.getText().trim());
+            preencherAcervo(biblioteca.buscarItem(campoBuscaAutor.getText(), ano));
+        } catch (NumberFormatException ex) {
+            erro("O ano deve ser um número inteiro.");
+        }
+    }
+
+    private void cadastrarItem() {
+        try {
+            String titulo = campoTitulo.getText();
+            int ano = Integer.parseInt(campoAno.getText().trim());
+            if (comboTipo.getSelectedItem().equals("Livro")) {
+                int paginas = Integer.parseInt(campoPaginas.getText().trim());
+                biblioteca.cadastrarLivro(titulo, ano, campoAutor.getText(), campoIsbn.getText(), paginas);
+            } else {
+                int edicao = Integer.parseInt(campoEdicao.getText().trim());
+                biblioteca.cadastrarRevista(titulo, ano, edicao,
+                        campoPeriodicidade.getText(), campoEditora.getText());
+            }
+            limparCamposItem();
+            atualizarTudo();
+            JOptionPane.showMessageDialog(this, "Item cadastrado com sucesso!");
+        } catch (NumberFormatException ex) {
+            erro("Ano, páginas e edição devem ser números inteiros.");
+        } catch (IllegalArgumentException ex) {
+            erro(ex.getMessage());
+        }
+    }
+
+    private void cadastrarUsuario() {
+        try {
+            biblioteca.cadastrarUsuario(campoNomeUsuario.getText(), campoEmailUsuario.getText());
+            campoNomeUsuario.setText("");
+            campoEmailUsuario.setText("");
+            atualizarTudo();
+        } catch (IllegalArgumentException ex) {
+            erro(ex.getMessage());
+        }
+    }
+
+    private void emprestar() {
+        int codigo = codigoSelecionado();
+        if (codigo == -1) {
+            return;
+        }
+        Usuario usuario = (Usuario) comboUsuarios.getSelectedItem();
+        if (usuario == null) {
+            erro("Cadastre e selecione um usuário.");
+            return;
+        }
+        String texto = JOptionPane.showInputDialog(this,
+                "Data prevista de devolução (dd/MM/aaaa).\nDeixe em branco para usar o prazo padrão:",
+                "Emprestar", JOptionPane.QUESTION_MESSAGE);
+        if (texto == null) {
+            return; // o usuário cancelou
+        }
+        try {
+            LocalDate prevista = null;
+            if (!texto.trim().isEmpty()) {
+                prevista = LocalDate.parse(texto.trim(), FORMATO_DATA);
+            }
+            Emprestimo emprestimo = biblioteca.emprestar(codigo, usuario.getId(), prevista);
+            atualizarTudo();
+            JOptionPane.showMessageDialog(this, "Empréstimo registrado. Devolução prevista: "
+                    + emprestimo.getDataPrevistaDevolucao().format(FORMATO_DATA));
+        } catch (DateTimeParseException ex) {
+            erro("Data inválida. Use o formato dd/MM/aaaa.");
+        } catch (ItemIndisponivelException ex) {
+            erro(ex.getMessage());
+        } catch (UsuarioNaoEncontradoException ex) {
+            erro(ex.getMessage());
+        } catch (ItemNaoEncontradoException ex) {
+            erro(ex.getMessage());
+        } catch (IllegalArgumentException ex) {
+            erro(ex.getMessage());
+        }
+    }
+
+    private void devolver() {
+        int codigo = codigoSelecionado();
+        if (codigo == -1) {
+            return;
+        }
+        try {
+            biblioteca.devolver(codigo);
+            atualizarTudo();
+            JOptionPane.showMessageDialog(this, "Devolução registrada.");
+        } catch (ItemNaoEncontradoException ex) {
+            erro(ex.getMessage());
+        }
+    }
+
+    private void mostrarDetalhes() {
+        int codigo = codigoSelecionado();
+        if (codigo == -1) {
+            return;
+        }
+        try {
+            Item item = biblioteca.buscarItemPorCodigo(codigo);
+            JOptionPane.showMessageDialog(this, item.exibirDetalhes(), "Detalhes",
+                    JOptionPane.INFORMATION_MESSAGE);
+        } catch (ItemNaoEncontradoException ex) {
+            erro(ex.getMessage());
+        }
+    }
+
+    /** Código do item selecionado na tabela do acervo, ou -1 (com aviso) se não houver seleção. */
+    private int codigoSelecionado() {
+        int linha = tabelaAcervo.getSelectedRow();
+        if (linha == -1) {
+            erro("Selecione um item na tabela.");
+            return -1;
+        }
+        return (Integer) modeloAcervo.getValueAt(linha, 0);
+    }
+
+    private void limparCamposItem() {
+        campoTitulo.setText("");
+        campoAno.setText("");
+        campoAutor.setText("");
+        campoIsbn.setText("");
+        campoPaginas.setText("");
+        campoEdicao.setText("");
+        campoPeriodicidade.setText("");
+        campoEditora.setText("");
+    }
+
+    // ---------- Persistência e encerramento ----------
+
+    /** Salva o estado em disco. Devolve true se deu certo. */
+    private boolean salvar(boolean avisar) {
+        try {
+            gerenciador.salvar(biblioteca);
+            if (avisar) {
+                JOptionPane.showMessageDialog(this, "Dados salvos em:\n" + gerenciador.getCaminho());
+            }
+            return true;
+        } catch (IOException ex) {
+            erro("Falha ao salvar: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private void sair() {
+        if (salvar(false)) {
+            dispose();
+            System.exit(0);
+        } else {
+            int opcao = JOptionPane.showConfirmDialog(this,
+                    "Não foi possível salvar. Sair mesmo assim?", "Sair", JOptionPane.YES_NO_OPTION);
+            if (opcao == JOptionPane.YES_OPTION) {
+                dispose();
+                System.exit(0);
+            }
+        }
+    }
+
+    private void erro(String mensagem) {
+        JOptionPane.showMessageDialog(this, mensagem, "Erro", JOptionPane.ERROR_MESSAGE);
+    }
+}

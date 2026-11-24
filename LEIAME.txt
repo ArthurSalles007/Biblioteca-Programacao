@@ -1,0 +1,10 @@
+Sistema de Gerenciamento de Biblioteca - INF01057
+
+Compilar (a partir da pasta biblioteca):
+  mkdir out
+  javac -encoding UTF-8 -d out src/*/*.java
+
+Executar:
+  java -cp out visao.Main
+
+O estado e salvo em "biblioteca.dat" (pasta onde o programa e executado).
