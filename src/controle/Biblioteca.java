@@ -125,7 +125,7 @@ public class Biblioteca implements Serializable {
         item.setDisponivel(false);
         emprestimos.add(emprestimo);
         return emprestimo;
-    }
+    }//oi aaaaaaaa
 
     /** Registra a devolução do item informado. */
     public Emprestimo devolver(int codigoItem) throws ItemNaoEncontradoException {
