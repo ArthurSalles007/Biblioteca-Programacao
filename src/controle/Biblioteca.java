@@ -14,6 +14,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+/*Teste*/
+
 /**
  * Classe central: gerencia o acervo, os usuários e os empréstimos.
  * É serializável para que todo o estado possa ser salvo em disco.
