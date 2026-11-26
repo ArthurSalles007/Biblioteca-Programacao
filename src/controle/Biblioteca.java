@@ -14,8 +14,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/*Teste*/
-
 /**
  * Classe central: gerencia o acervo, os usuários e os empréstimos.
  * É serializável para que todo o estado possa ser salvo em disco.
@@ -29,7 +27,7 @@ public class Biblioteca implements Serializable {
     private int proximoCodigoItem = 1;
     private int proximoIdUsuario = 1;
 
-    // ---------- Cadastros ----------
+    // Cadastros 
 
     public Livro cadastrarLivro(String titulo, int ano, String autor, String isbn, int paginas) {
         Livro livro = new Livro(proximoCodigoItem, titulo, ano, autor, isbn, paginas);
@@ -52,11 +50,17 @@ public class Biblioteca implements Serializable {
         return usuario;
     }
 
-    // ---------- Consultas ----------
+    // Consultas, possui metodos getters para retornar o item, usuario e emprestimo.
 
-    public List<Item> getAcervo() { return new ArrayList<>(acervo); }
-    public List<Usuario> getUsuarios() { return new ArrayList<>(usuarios); }
-    public List<Emprestimo> getEmprestimos() { return new ArrayList<>(emprestimos); }
+    public List<Item> getAcervo() { 
+        return new ArrayList<>(acervo); 
+    }
+    public List<Usuario> getUsuarios() { 
+        return new ArrayList<>(usuarios); 
+    }
+    public List<Emprestimo> getEmprestimos() { 
+        return new ArrayList<>(emprestimos); 
+    }
 
     public Item buscarItemPorCodigo(int codigo) throws ItemNaoEncontradoException {
         for (Item item : acervo) {
@@ -76,7 +80,7 @@ public class Biblioteca implements Serializable {
         throw new UsuarioNaoEncontradoException(id);
     }
 
-    /** Busca itens cujo título contém o texto informado (sem diferenciar maiúsculas). */
+    /** Busca itens com o titulo informado pelo usuário. */
     public List<Item> buscarItem(String titulo) {
         List<Item> resultado = new ArrayList<>();
         String termo = titulo.trim().toLowerCase();
@@ -89,8 +93,8 @@ public class Biblioteca implements Serializable {
     }
 
     /**
-     * Busca itens por autor (ou editora, no caso de revistas) e ano.
-     * Usa getResponsavel(), resolvido polimorficamente em cada subclasse.
+     * Busca itens por autor ou editora, no caso de revistas, e ano.
+     * Usa getResponsavel(), metodo resolvido em cada subclasse(polimorfismo).
      */
     public List<Item> buscarItem(String autor, int ano) {
         List<Item> resultado = new ArrayList<>();
@@ -103,7 +107,31 @@ public class Biblioteca implements Serializable {
         return resultado;
     }
 
-    // ---------- Empréstimos ----------
+    // ---------- Exclusões ----------
+
+    /** Remove um item do acervo, se ele nao estiver disponivel a remocao nao acontece. */
+    public boolean removerItem(int codigo) throws ItemNaoEncontradoException {
+        Item item = buscarItemPorCodigo(codigo);
+        if (!item.isDisponivel()) {
+            return false;
+        }
+        acervo.remove(item);
+        return true;
+    }
+
+    /** Remove um usuário, se ele tiver um empréstimo ativo a remocao nao é permitida.*/
+    public boolean removerUsuario(int id) throws UsuarioNaoEncontradoException {
+        Usuario usuario = buscarUsuarioPorId(id);
+        for (Emprestimo emprestimo : emprestimos) {
+            if (emprestimo.isAtivo() && emprestimo.getUsuario() == usuario) {
+                return false;
+            }
+        }
+        usuarios.remove(usuario);
+        return true;
+    }
+
+    // Empréstimos 
 
     /** Empresta um item usando o prazo padrão do seu tipo. */
     public Emprestimo emprestar(int codigoItem, int idUsuario)
@@ -111,7 +139,7 @@ public class Biblioteca implements Serializable {
         return emprestar(codigoItem, idUsuario, null);
     }
 
-    /** Empresta um item com data de devolução prevista explícita (null = prazo padrão). */
+    /** Empresta um item, verifica se esse item existe e se o usuário existe, e se o item está disponível. */
     public Emprestimo emprestar(int codigoItem, int idUsuario, LocalDate dataPrevista)
             throws ItemNaoEncontradoException, UsuarioNaoEncontradoException, ItemIndisponivelException {
         Item item = buscarItemPorCodigo(codigoItem);
@@ -125,9 +153,9 @@ public class Biblioteca implements Serializable {
         item.setDisponivel(false);
         emprestimos.add(emprestimo);
         return emprestimo;
-    }//oi aaaaaaaa
+    }
 
-    /** Registra a devolução do item informado. */
+    /** Realiza a devolucao do item e verifica se o mesmo esta emprestado. */
     public Emprestimo devolver(int codigoItem) throws ItemNaoEncontradoException {
         Item item = buscarItemPorCodigo(codigoItem);
         for (Emprestimo emprestimo : emprestimos) {

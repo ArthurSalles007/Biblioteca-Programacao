@@ -1,7 +1,7 @@
 package excecoes;
 
 /**
- * Lançada quando um item do acervo (ou um empréstimo ativo do item)
+ * excecao lançada quando um item do acervo ou um empréstimo ativo do item
  * não é encontrado.
  */
 public class ItemNaoEncontradoException extends Exception {

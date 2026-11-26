@@ -40,13 +40,14 @@ import javax.swing.ListSelectionModel;
 
 /**
  * Janela principal: abas de acervo, cadastro de itens, usuários e empréstimos.
- * Aciona as operações da {@link Biblioteca} e exibe os erros em caixas de diálogo.
+ * Aciona as operações da Biblioteca e exibe os erros em caixas de diálogo.
  * Trata os cliques dos botões em actionPerformed e o fechamento da janela em windowClosing.
  */
 public class TelaPrincipal extends JFrame implements ActionListener, WindowListener {
     private static final long serialVersionUID = 1L;
     private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    // Atributos da classe
     private Biblioteca biblioteca;
     private GerenciadorArquivos gerenciador;
 
@@ -73,6 +74,7 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
     private JButton botaoEmprestar;
     private JButton botaoDevolver;
     private JButton botaoDetalhes;
+    private JButton botaoExcluirItem;
 
     // Aba de cadastro de item
     private JComboBox<String> comboTipo;
@@ -92,7 +94,10 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
     private JTextField campoNomeUsuario;
     private JTextField campoEmailUsuario;
     private JButton botaoCadastrarUsuario;
+    private JButton botaoExcluirUsuario;
 
+    //Construtor da tela principal, 
+    //recebe a biblioteca e o gerenciador de arquivos, configura a janela, cria o menu e as abas, e atualiza os dados exibidos.
     public TelaPrincipal(Biblioteca biblioteca, GerenciadorArquivos gerenciador) {
         super("Sistema de Gerenciamento de Biblioteca");
         this.biblioteca = biblioteca;
@@ -100,26 +105,26 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
 
         setSize(900, 560);
         setLocationRelativeTo(null);
-        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);//Garante que o usuário não feche a janela sem salvar os dados, chamando o método sair() no evento windowClosing, para que o salvamento seja tentado antes de fechar a aplicação.
         addWindowListener(this);
 
         criarMenu();
 
-        JTabbedPane abas = new JTabbedPane();
-        abas.addTab("Acervo", criarPainelAcervo());
+        JTabbedPane abas = new JTabbedPane(); 
+        abas.addTab("Acervo", criarPainelAcervo()); 
         abas.addTab("Cadastrar item", criarPainelCadastroItem());
         abas.addTab("Usuários", criarPainelUsuarios());
         abas.addTab("Empréstimos", criarPainelEmprestimos());
-        add(abas);
+        add(abas); //Cria as abas da janela, cada uma com seu painel correspondente, e adiciona o JTabbedPane à janela principal.
 
-        atualizarTudo();
+        atualizarTudo();// Atualiza os dados exibidos nas tabelas e nos campos da interface, garantindo que a tela inicial mostre as informações mais recentes da biblioteca.
     }
 
-    // ---------- Construção da interface ----------
+    // Construção da interface 
 
     private void criarMenu() {
         JMenuBar barra = new JMenuBar();
-        JMenu menu = new JMenu("Arquivo");
+        JMenu menu = new JMenu("Arquivo"); //Cria o menu "Arquivo" com as opções "Salvar" e "Sair", e adiciona os listeners para tratar os eventos de clique.
         itemSalvar = new JMenuItem("Salvar");
         itemSair = new JMenuItem("Sair");
         itemSalvar.addActionListener(this);
@@ -133,6 +138,7 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
     private JPanel criarPainelAcervo() {
         JPanel painel = new JPanel(new BorderLayout(5, 5));
         painel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        // Adiciona uma borda vazia ao redor do painel, com 8 pixels de espaço em cada lado, para melhorar a aparência e evitar que os componentes fiquem colados nas bordas da janela.
 
         // Busca (parte de cima)
         campoBuscaTitulo = new JTextField(14);
@@ -161,7 +167,7 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
         String[] colunas = {"Código", "Tipo", "Título", "Ano", "Autor/Editora", "Situação"};
         modeloAcervo = new ModeloTabela(colunas);
         tabelaAcervo = new JTable(modeloAcervo);
-        tabelaAcervo.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabelaAcervo.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); //Permite que o usuário selecione apenas uma linha da tabela por vez, evitando confusão ao realizar ações como empréstimo ou exclusão de itens.
         painel.add(new JScrollPane(tabelaAcervo), BorderLayout.CENTER);
 
         // Ações (parte de baixo)
@@ -169,16 +175,19 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
         botaoEmprestar = new JButton("Emprestar");
         botaoDevolver = new JButton("Devolver");
         botaoDetalhes = new JButton("Ver detalhes");
+        botaoExcluirItem = new JButton("Excluir item");
         botaoEmprestar.addActionListener(this);
         botaoDevolver.addActionListener(this);
         botaoDetalhes.addActionListener(this);
+        botaoExcluirItem.addActionListener(this);
 
-        JPanel acoes = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel acoes = new JPanel(new FlowLayout(FlowLayout.LEFT)); //Adiciona os botões e o combo de usuários na parte inferior do painel, permitindo que o usuário realize ações como emprestar, devolver, ver detalhes ou excluir itens selecionados na tabela.
         acoes.add(new JLabel("Usuário:"));
         acoes.add(comboUsuarios);
         acoes.add(botaoEmprestar);
         acoes.add(botaoDevolver);
         acoes.add(botaoDetalhes);
+        acoes.add(botaoExcluirItem);
         painel.add(acoes, BorderLayout.SOUTH);
         return painel;
     }
@@ -263,7 +272,14 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
         String[] colunas = {"ID", "Nome", "E-mail"};
         modeloUsuarios = new ModeloTabela(colunas);
         tabelaUsuarios = new JTable(modeloUsuarios);
-        painel.add(new JScrollPane(tabelaUsuarios), BorderLayout.CENTER);
+        tabelaUsuarios.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        painel.add(new JScrollPane(tabelaUsuarios), BorderLayout.CENTER);//O JScrollPane permite que a tabela seja rolada caso o número de usuários cadastrados exceda o espaço disponível na tela.
+
+        botaoExcluirUsuario = new JButton("Excluir usuário"); //Adiciona o botão de exclusão de usuário, que permite ao usuário da aplicação remover um usuário selecionado na tabela, chamando o método excluirUsuario() quando clicado.
+        botaoExcluirUsuario.addActionListener(this);
+        JPanel rodape = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        rodape.add(botaoExcluirUsuario);
+        painel.add(rodape, BorderLayout.SOUTH);
         return painel;
     }
 
@@ -276,7 +292,7 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
         return painel;
     }
 
-    // ---------- Eventos de botões e menus ----------
+    // Eventos de botões e menus 
 
     @Override
     public void actionPerformed(ActionEvent e) {
@@ -300,6 +316,10 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
             cadastrarItem();
         } else if (origem == botaoCadastrarUsuario) {
             cadastrarUsuario();
+        } else if (origem == botaoExcluirItem) {
+            excluirItem();
+        } else if (origem == botaoExcluirUsuario) {
+            excluirUsuario();
         } else if (origem == itemSalvar) {
             salvar(true);
         } else if (origem == itemSair) {
@@ -307,7 +327,7 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
         }
     }
 
-    // ---------- Eventos da janela ----------
+    // Eventos da janela 
 
     @Override
     public void windowClosing(WindowEvent e) {
@@ -330,11 +350,13 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
     public void windowActivated(WindowEvent e) { }
 
     @Override
-    public void windowDeactivated(WindowEvent e) { }
+    public void windowDeactivated(WindowEvent e) { } 
+    /* Todos os métodos acima são implementações vazias da interface WindowListener, 
+    que são necessárias para tratar eventos de janela, mas não são utilizados neste caso específico. */
 
-    // ---------- Atualização das tabelas ----------
+    // Atualização das tabelas
 
-    private void atualizarTudo() {
+    private void atualizarTudo() { // Atualiza todas as tabelas e campos da interface, garantindo que os dados exibidos estejam sempre atualizados com o estado atual da biblioteca.
         preencherAcervo(biblioteca.getAcervo());
 
         modeloUsuarios.setRowCount(0);
@@ -356,11 +378,11 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
                     emp.getDataEmprestimo().format(FORMATO_DATA),
                     emp.getDataPrevistaDevolucao().format(FORMATO_DATA),
                     devolucao,
-                    emp.getStatus()});
+                    emp.getStatus()});// Preenche a tabela de empréstimos com os dados atuais, incluindo título do item, nome do usuário, datas de empréstimo e devolução, e status do empréstimo.
         }
     }
 
-    /** Percorre a lista como List<Item>; getTipo() e getResponsavel() são polimórficos. */
+    /** Percorre a lista como List<Item>. */
     private void preencherAcervo(List<Item> itens) {
         modeloAcervo.setRowCount(0);
         for (Item item : itens) {
@@ -374,7 +396,7 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
         }
     }
 
-    // ---------- Ações ----------
+    // Ações 
 
     private void buscarPorTitulo() {
         preencherAcervo(biblioteca.buscarItem(campoBuscaTitulo.getText()));
@@ -382,7 +404,7 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
 
     private void buscarPorAutorAno() {
         try {
-            int ano = Integer.parseInt(campoBuscaAno.getText().trim());
+            int ano = Integer.parseInt(campoBuscaAno.getText().trim());//Coverte o texto para inteiro.
             preencherAcervo(biblioteca.buscarItem(campoBuscaAutor.getText(), ano));
         } catch (NumberFormatException ex) {
             erro("O ano deve ser um número inteiro.");
@@ -418,6 +440,48 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
             campoEmailUsuario.setText("");
             atualizarTudo();
         } catch (IllegalArgumentException ex) {
+            erro(ex.getMessage());
+        }
+    }
+
+    private void excluirItem() {
+        int codigo = codigoSelecionado(); //Se não houver item selecionado, retorna -1 e exibe uma mensagem de erro.
+        if (codigo == -1) {
+            return;
+        }
+        int opcao = JOptionPane.showConfirmDialog(this,
+                "Deseja realmente excluir o item selecionado?", "Excluir item", JOptionPane.YES_NO_OPTION);
+        if (opcao != JOptionPane.YES_OPTION) { //Se o usuário escolher "Não" na caixa de diálogo de confirmação, a função retorna sem excluir o item.
+            return;
+        }
+        try {
+            if (biblioteca.removerItem(codigo)) {
+                atualizarTudo();
+            } else {
+                erro("Este item está emprestado e não pode ser excluído.\nRegistre a devolução primeiro.");
+            }
+        } catch (ItemNaoEncontradoException ex) {
+            erro(ex.getMessage());
+        }
+    }
+
+    private void excluirUsuario() {
+        int id = usuarioSelecionado();
+        if (id == -1) {
+            return;
+        }
+        int opcao = JOptionPane.showConfirmDialog(this,
+                "Deseja realmente excluir o usuário selecionado?", "Excluir usuário", JOptionPane.YES_NO_OPTION);
+        if (opcao != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            if (biblioteca.removerUsuario(id)) {
+                atualizarTudo();
+            } else {
+                erro("Este usuário possui empréstimo ativo e não pode ser excluído.\nRegistre a devolução primeiro.");
+            }
+        } catch (UsuarioNaoEncontradoException ex) {
             erro(ex.getMessage());
         }
     }
@@ -488,7 +552,7 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
         }
     }
 
-    /** Código do item selecionado na tabela do acervo, ou -1 (com aviso) se não houver seleção. */
+    /** Retorna o código do item selecionado na tabela do acervo, ou -1 (com aviso) se não houver seleção. */
     private int codigoSelecionado() {
         int linha = tabelaAcervo.getSelectedRow();
         if (linha == -1) {
@@ -496,6 +560,16 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
             return -1;
         }
         return (Integer) modeloAcervo.getValueAt(linha, 0);
+    }
+
+    /** Retorna o ID do usuário selecionado na tabela de usuários, ou -1 (com aviso) se não houver seleção. */
+    private int usuarioSelecionado() {
+        int linha = tabelaUsuarios.getSelectedRow();
+        if (linha == -1) {
+            erro("Selecione um usuário na tabela.");
+            return -1;
+        }
+        return (Integer) modeloUsuarios.getValueAt(linha, 0);
     }
 
     private void limparCamposItem() {
@@ -507,9 +581,9 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
         campoEdicao.setText("");
         campoPeriodicidade.setText("");
         campoEditora.setText("");
-    }
+    } //Limpa todos os campos de entrada do formulário de cadastro de item, preparando a interface para o próximo cadastro e evitando que dados antigos permaneçam nos campos.
 
-    // ---------- Persistência e encerramento ----------
+    // Persistência e encerramento 
 
     /** Salva o estado em disco. Devolve true se deu certo. */
     private boolean salvar(boolean avisar) {
@@ -526,12 +600,12 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
     }
 
     private void sair() {
-        if (salvar(false)) {
-            dispose();
+        if (salvar(false)) {//Se o salvamento for bem-sucedido, fecha a janela e encerra a aplicação.
+            dispose(); //Fecha a janela principal da aplicação, liberando os recursos associados a ela.
             System.exit(0);
         } else {
             int opcao = JOptionPane.showConfirmDialog(this,
-                    "Não foi possível salvar. Sair mesmo assim?", "Sair", JOptionPane.YES_NO_OPTION);
+                    "Não foi possível salvar. Sair mesmo assim?", "Sair", JOptionPane.YES_NO_OPTION); //Exibe uma caixa de diálogo de confirmação perguntando ao usuário se deseja sair mesmo sem salvar os dados, caso o salvamento tenha falhado.
             if (opcao == JOptionPane.YES_OPTION) {
                 dispose();
                 System.exit(0);
@@ -540,6 +614,6 @@ public class TelaPrincipal extends JFrame implements ActionListener, WindowListe
     }
 
     private void erro(String mensagem) {
-        JOptionPane.showMessageDialog(this, mensagem, "Erro", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(this, mensagem, "Erro", JOptionPane.ERROR_MESSAGE);//Exibe uma caixa de diálogo de erro com a mensagem fornecida, informando ao usuário sobre problemas ou falhas ocorridas durante a execução da aplicação.
     }
 }

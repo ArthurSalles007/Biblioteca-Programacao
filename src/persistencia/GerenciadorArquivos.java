@@ -16,22 +16,22 @@ public class GerenciadorArquivos {
     private File arquivo;
 
     public GerenciadorArquivos() {
-        this("biblioteca.dat");
+        this("biblioteca.dat"); // Caminho padrão do arquivo de dados.
     }
 
     public GerenciadorArquivos(String caminho) {
-        this.arquivo = new File(caminho);
+        this.arquivo = new File(caminho); // Abre o arquivo de dados, caso não exista, será criado na hora de salvar.
     }
 
     /** Grava a biblioteca inteira no arquivo. */
     public void salvar(Biblioteca biblioteca) throws IOException {
         ObjectOutputStream saida = null;
         try {
-            saida = new ObjectOutputStream(new FileOutputStream(arquivo));
+            saida = new ObjectOutputStream(new FileOutputStream(arquivo));// Cria o arquivo se não existir.
             saida.writeObject(biblioteca);
         } finally {
             if (saida != null) {
-                saida.close();
+                saida.close();// Fecha o arquivo para liberar recursos do sistema.
             }
         }
     }
@@ -56,6 +56,6 @@ public class GerenciadorArquivos {
     }
 
     public String getCaminho() {
-        return arquivo.getAbsolutePath();
+        return arquivo.getAbsolutePath(); // Retorna o caminho absoluto do arquivo de dados, útil para exibir ao usuário.
     }
 }

@@ -3,9 +3,8 @@ package modelo;
 import java.io.Serializable;
 
 /**
- * Classe-base de qualquer item do acervo. Reúne os atributos comuns
- * (código, título, ano, disponibilidade) e declara os comportamentos
- * que cada tipo de item implementa à sua maneira (polimorfismo).
+ * Classe Mãe de qualquer item do acervo. Reúne os atributos comuns a todos os tipos de item, como código, título, ano e disponibilidade.
+ * Também define métodos abstratos que devem ser implementados nas subclasses. 
  */
 public abstract class Item implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -15,6 +14,7 @@ public abstract class Item implements Serializable {
     private int ano;
     private boolean disponivel;
 
+    // Construtor protegido, usado pelas subclasses Livro e Revista.
     protected Item(int codigo, String titulo, int ano) {
         if (titulo == null || titulo.trim().isEmpty()) {
             throw new IllegalArgumentException("O título não pode ser vazio.");
@@ -28,10 +28,18 @@ public abstract class Item implements Serializable {
         this.disponivel = true;
     }
 
-    public int getCodigo() { return codigo; }
-    public String getTitulo() { return titulo; }
-    public int getAno() { return ano; }
-    public boolean isDisponivel() { return disponivel; }
+    public int getCodigo() { 
+        return codigo; 
+    }
+    public String getTitulo() { 
+        return titulo; 
+    }
+    public int getAno() { 
+        return ano; 
+    }
+    public boolean isDisponivel() { 
+        return disponivel; 
+    }
 
     public void setTitulo(String titulo) {
         if (titulo == null || titulo.trim().isEmpty()) {
@@ -47,12 +55,14 @@ public abstract class Item implements Serializable {
         this.ano = ano;
     }
 
-    public void setDisponivel(boolean disponivel) { this.disponivel = disponivel; }
+    public void setDisponivel(boolean disponivel) { 
+        this.disponivel = disponivel; 
+    }
 
-    /** Nome do tipo do item (ex.: "Livro", "Revista"). */
+    /** Nome do tipo do item ex: Livro ou Revista. */
     public abstract String getTipo();
 
-    /** Autor (livro) ou editora (revista): quem responde pela obra. */
+    /** Autor ou editora: quem responde pela obra. */
     public abstract String getResponsavel();
 
     /** Prazo padrão de devolução, em dias, que varia conforme o tipo. */
